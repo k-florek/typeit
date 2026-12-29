@@ -1,0 +1,163 @@
+name: Release builds
+
+# Publishing a release builds TypeIt for each system and attaches the results.
+# "Run workflow" on the Actions tab does a trial build without a release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The license texts that have to accompany the program: TypeIt's own, those of
+  # the fonts and those of the Rust libraries (settings in about.toml).
+  licenses:
+    name: Licenses
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check for TypeIt's own license
+        run: |
+          if [ ! -f LICENSE ]; then
+            echo "::error::There is no LICENSE file in the repository. Add it first: every build has to include it."
+            exit 1
+          fi
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Install cargo-about
+        run: cargo install cargo-about --version 0.9.3 --locked --features cli
+
+      - name: Collect the licenses
+        run: |
+          mkdir -p package/licenses
+          cp LICENSE package/LICENSE.txt
+          for font in fonts/*/; do
+            cat "$font"*.txt > "package/licenses/Font - $(basename "$font").txt"
+          done
+          cargo about generate --locked --fail about.hbs > "package/licenses/Rust libraries.txt"
+          cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" \
+            "package/licenses/Rust standard library.html"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: licenses
+          path: package
+
+  build:
+    needs: licenses
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      # A failure on one system should not withhold the other builds.
+      fail-fast: false
+      matrix:
+        include:
+          - system: Windows
+            runner: windows-latest
+            targets: x86_64-pc-windows-msvc
+            file: typeit-windows-x86_64.zip
+          # An older Ubuntu, so the program also starts on older distributions.
+          - system: Linux
+            runner: ubuntu-22.04
+            targets: x86_64-unknown-linux-gnu
+            file: typeit-linux-x86_64.tar.gz
+          # One app for both Apple silicon and Intel Macs.
+          - system: macOS
+            runner: macos-latest
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+            file: typeit-macos-universal.zip
+    env:
+      TARGETS: ${{ matrix.targets }}
+      FILE: ${{ matrix.file }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      # Spares Windows users from installing the Visual C++ runtime.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          # shellcheck disable=SC2086 # several targets, one word each
+          rustup target add $TARGETS
+
+      - name: Build
+        run: |
+          for target in $TARGETS; do
+            cargo build --release --locked --target "$target"
+          done
+
+      # Each package is this folder with the program added.
+      - name: Get the licenses
+        uses: actions/download-artifact@v8
+        with:
+          name: licenses
+          path: package
+
+      - name: Package for Windows
+        if: runner.os == 'Windows'
+        run: |
+          cp "target/$TARGETS/release/typeit.exe" package/
+          (cd package && 7z a -tzip "../$FILE" .)
+
+      - name: Package for Linux
+        if: runner.os == 'Linux'
+        run: |
+          cp "target/$TARGETS/release/typeit" package/
+          mv package typeit
+          tar -czf "$FILE" typeit
+
+      - name: Package for macOS
+        if: runner.os == 'macOS'
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          mkdir -p package/TypeIt.app/Contents/MacOS
+          lipo -create -output package/TypeIt.app/Contents/MacOS/typeit \
+            target/aarch64-apple-darwin/release/typeit \
+            target/x86_64-apple-darwin/release/typeit
+          cat > package/TypeIt.app/Contents/Info.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>TypeIt</string>
+            <key>CFBundleIdentifier</key><string>typeit</string>
+            <key>CFBundleExecutable</key><string>typeit</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>$version</string>
+            <key>CFBundleVersion</key><string>$version</string>
+            <key>LSMinimumSystemVersion</key><string>$MACOSX_DEPLOYMENT_TARGET</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          plutil -lint package/TypeIt.app/Contents/Info.plist
+          # Not a developer signature, but Apple silicon runs nothing unsigned.
+          codesign --force --sign - package/TypeIt.app
+          ditto -c -k package "$FILE"
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" "$FILE" --clobber
+
+      - name: Keep the trial build
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.file }}
+          path: ${{ matrix.file }}

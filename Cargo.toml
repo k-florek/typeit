@@ -1,0 +1,32 @@
+[package]
+name = "typeit"
+version = "0.1.0"
+edition = "2024"
+description = "A digital typewriter: what you strike is what you print"
+publish = false
+
+[dependencies]
+ab_glyph = "0.2.33"
+ab_glyph_rasterizer = "0.1.10"
+eframe = { version = "0.38.1", default-features = false, features = ["clipboard", "glow", "wayland", "x11"] }
+flate2 = "1.2.0"
+pdf-writer = "0.16.0"
+pollster = "1.0.3"
+png = "0.18.1"
+rfd = "0.18.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.14.3", default-features = false, features = ["async-io", "print"] }
+
+[dev-dependencies]
+egui_kittest = { version = "0.38.1", features = ["wgpu", "eframe"] }
+
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,21 @@
+TypeIt contains the libraries below. Each license is followed by its text, after
+the list of libraries it applies to. Where a text has no copyright line of its
+own, the copyright holders are the authors named in the list or, where it names
+none, the contributors to the project it links to.
+
+The Linux build also contains code generated from two files by the KDE project,
+blur.xml (Copyright 2015 Martin Gräßlin, 2015 Marco Martin) and
+server-decoration.xml (Copyright 2015 Martin Gräßlin). They are licensed under the
+GNU Lesser General Public License, version 2.1 or later, and are used here under
+the GNU General Public License, version 3, as section 3 of that license allows.
+{{#each licenses}}
+
+================================================================================
+{{{name}}}
+
+{{#each used_by}}
+- {{{crate.name}}} {{{crate.version}}}{{#if crate.authors}}, by {{#each crate.authors}}{{#unless @first}}, {{/unless}}{{{this}}}{{/each}}{{/if}}{{#if crate.repository}} ({{{crate.repository}}}){{/if}}
+{{/each}}
+
+{{{text}}}
+{{/each}}
