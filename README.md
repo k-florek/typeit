@@ -1,19 +1,19 @@
 # TypeIt
 
-A digital typewriter. Every key you press leaves its own impression on the
+I wanted to create a digital typewriter, something that comes close to the analog
+feel of a vintage typewriter. Every key you press leaves its own impression on the
 page, with the worn type, fading ribbon and crooked letters of a real machine.
-What you see on the screen is exactly what you print.
 
 ![TypeIt with a typed letter and the Type Settings panel open](docs/window.png)
 
-TypeIt is a small program written in Rust. Its fonts are built in, and it never
-uses the fonts installed on your computer.
+TypeIt is a small program written in Rust. Its fonts are built in, designed to pair
+with the effects it has.
 
 ## Features
 
 - **A real sheet of paper.** The window shows the whole page at the size you
   choose: Letter, Legal, A4, A5, half letter or your own, upright or sideways,
-  with your margins, line spacing and paper colour.
+  with your margins, line spacing and paper color.
 - **Typewriter controls.** Move the carriage anywhere on the page and type
   there, including over what is already typed. Lines can return by themselves
   or lock at the margin until you press Enter.
@@ -116,11 +116,6 @@ the program. Fonts are compiled in; system fonts are never used.
 Publishing a GitHub release builds the program for Windows, Linux and macOS and
 attaches the builds to it (`.github/workflows/release.yml`). They are not signed
 by a registered developer, so Windows and macOS warn before the first start.
-
-Each download also has a copy of `LICENSE` and a `licenses` folder with the
-license texts of the fonts and of the Rust libraries in the program, which the
-action collects anew for every release. It stops if there is no `LICENSE` file, or
-if a library has a license that is not listed in `about.toml`.
 
 ## Code
 
